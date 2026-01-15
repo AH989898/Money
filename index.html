@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Money Tracker</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --accent: #38bdf8;
+    --text: #e5e7eb;
+    --muted: #94a3b8;
+    --danger: #ef4444;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+}
+
+.container {
+    max-width: 1000px;
+    margin: auto;
+    padding: 16px;
+}
+
+h1, h3 {
+    text-align: center;
+}
+
+.card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+/* FORM */
+.form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.form input,
+.form select,
+.form button {
+    flex: 1 1 150px;
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    font-size: 15px;
+}
+
+.form input,
+.form select {
+    background: #020617;
+    color: var(--text);
+}
+
+.form button {
+    background: var(--accent);
+    color: #000;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* TRANSACTIONS */
+.transactions {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.transaction {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid #334155;
+}
+
+.transaction small {
+    color: var(--muted);
+}
+
+.delete {
+    background: var(--danger);
+    border: none;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+/* CHART */
+.chart-wrapper {
+    max-width: 420px;
+    margin: auto;
+}
+
+/* MOBILE */
+@media (max-width: 600px) {
+    .transaction {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .delete {
+        align-self: flex-end;
+    }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+    <h1>💰 Money Tracker</h1>
+
+    <div class="card">
+        <div class="form">
+            <input id="amount" type="number" placeholder="Amount $" step="0.01">
+            <select id="type">
+                <option value="mine">Mine</option>
+                <option value="other">Someone Else</option>
+            </select>
+            <input id="name" type="text" placeholder="Name (optional)">
+            <button id="addBtn">Add</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Overview</h3>
+        <div class="chart-wrapper">
+            <canvas id="chart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Transactions</h3>
+        <div id="transactions" class="transactions"></div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const STORAGE_KEY = "money_tracker_entries";
+
+    const amountInput = document.getElementById("amount");
+    const typeSelect = document.getElementById("type");
+    const nameInput = document.getElementById("name");
+    const addBtn = document.getElementById("addBtn");
+    const transactionsDiv = document.getElementById("transactions");
+
+    let entries = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+
+    const chart = new Chart(document.getElementById("chart"), {
+        type: "doughnut",
+        data: {
+            labels: ["Mine", "Others"],
+            datasets: [{
+                data: [0, 0]
+            }]
+        }
+    });
+
+    function save() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }
+
+    function render() {
+        let mineTotal = 0;
+        let otherTotal = 0;
+
+        transactionsDiv.innerHTML = "";
+
+        entries.forEach(entry => {
+            if (entry.type === "mine") mineTotal += entry.amount;
+            else otherTotal += entry.amount;
+
+            const row = document.createElement("div");
+            row.className = "transaction";
+
+            row.innerHTML = `
+                <div>
+                    <strong>$${entry.amount.toFixed(2)}</strong><br>
+                    <small>${entry.type === "mine" ? "Mine" : (entry.name || "Other")} • ${entry.date}</small>
+                </div>
+                <button class="delete">Paid</button>
+            `;
+
+            row.querySelector(".delete").addEventListener("click", () => {
+                entries = entries.filter(e => e.id !== entry.id);
+                save();
+                render();
+            });
+
+            transactionsDiv.appendChild(row);
+        });
+
+        chart.data.datasets[0].data = [mineTotal, otherTotal];
+        chart.update();
+    }
+
+    addBtn.addEventListener("click", () => {
+        const amount = parseFloat(amountInput.value);
+
+        if (isNaN(amount) || amount <= 0) {
+            alert("Enter a valid amount");
+            return;
+        }
+
+        entries.push({
+            id: Date.now(),
+            amount,
+            type: typeSelect.value,
+            name: nameInput.value.trim(),
+            date: new Date().toLocaleDateString()
+        });
+
+        amountInput.value = "";
+        nameInput.value = "";
+
+        save();
+        render();
+    });
+
+    render();
+});
+</script>
+</body>
+</html>
